@@ -1,0 +1,37 @@
+{
+  "folders": [
+    {
+      "name": "✨ root",
+      "path": ".",
+    },
+    {
+      "name": "💾 adapter-mysql",
+      "path": "packages/adapter-mysql",
+    },
+    {
+      "name": "⚙️ core",
+      "path": "packages/core",
+    },
+    {
+      "name": "🧰 mcp",
+      "path": "packages/mcp",
+    },
+    {
+      "name": "🔧 setup",
+      "path": "packages/setup",
+    },
+    {
+      "name": "🤖 claude-code-plugin",
+      "path": "plugins/claude-code",
+    },
+    {
+      "name": "🧪 testing",
+      "path": "packages/testing",
+    },
+    {
+      "name": "🧪 flow-tests",
+      "path": "tests/flow",
+    },
+  ],
+  "settings": {},
+}
