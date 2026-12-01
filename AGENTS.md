@@ -1,6 +1,6 @@
 # ai-database-safety-experiment
 
-Lets an AI agent working in a project's codebase read from that project's database without seeing credentials, writing data, or reading columns the developer hasn't approved; it learns the schema from the code, not the tool. The agent sends SQL to an MCP server and gets CSV back; the database enforces access through a Safe Schema of views and a SELECT-only Agent User generated from the Project Config. Used by developers on their own projects, starting with MySQL and Claude Code. Early development: the `query` tool works for Unrestricted Environments; restricted Environments, setup and the release zips are still to come.
+Lets an AI agent working in a project's codebase read from that project's database without seeing credentials, writing data, or reading columns the developer hasn't approved; it learns the schema from the code, not the tool. The agent sends SQL to an MCP server and gets CSV back; the database enforces access through a Safe Schema of views and a SELECT-only Agent User generated from the Project Config. Used by developers on their own projects, starting with MySQL and Claude Code. Early development: the `query` tool works for Unrestricted Environments and for restricted Environments with Full Columns; Obfuscated Columns, setup and the release zips are still to come.
 
 ## Tech stack
 
@@ -21,7 +21,7 @@ Lets an AI agent working in a project's codebase read from that project's databa
 - _Skill library:_ harness-agnostic package bundled into Harness Plugins (planned)
 - _Other database engines:_ more Database Adapters, e.g. PostgreSQL (planned)
 - _Other harnesses:_ more Harness Plugins under `plugins/` (planned)
-- _Testing:_ Vitest, with Testcontainers running a real MySQL in Docker; ajv checks the generated JSON Schema
+- _Testing:_ Vitest, with Testcontainers running a real MySQL in Docker, one container per supported release line (8.0, 8.4, 9.7); ajv checks the generated JSON Schema
 - _CI:_ GitHub Actions
 - _Commit messages:_ commitlint (Lefthook `commit-msg` hook), commitizen as `pnpm commit`
 - _Releases:_ semantic-release on every push to `main` that touches shipped code, versioned from Conventional Commits; the Claude Code plugin has no `version`, so it tracks commits

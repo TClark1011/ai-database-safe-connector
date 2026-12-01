@@ -221,3 +221,13 @@ describe("streaming", () => {
     expect({ columns, sizes }).toEqual({ columns: ["b", "t", "n"], sizes: [9] });
   });
 });
+
+describe("connecting", () => {
+  it("fails rather than hangs when the Agent User can't open its default database", async () => {
+    const { test, agent } = await setUp();
+
+    await expect(
+      queryRows({ ...agent, database: `${test.prefix}_missing` }, "SELECT 1"),
+    ).rejects.toMatchObject({ code: "QUERY_FAILED" });
+  });
+});

@@ -47,6 +47,14 @@ function checkUnrestrictedEnvironments(
   }
 }
 
+const columnRuleSchema = z.enum(["full", "obfuscated", "hidden"]);
+const globalColumnRuleSchema = z.enum(["full", "obfuscated"]);
+
+/** A column's rule in the Column Allowlist. */
+export type ColumnRule = z.output<typeof columnRuleSchema>;
+/** A column's rule in the Global Column Allowlist, which can't hide a column. */
+export type GlobalColumnRule = z.output<typeof globalColumnRuleSchema>;
+
 // JSON Schema drops refinements, so `.meta()` mirrors each one that JSON Schema can express.
 export const projectConfigSchema = z
   .strictObject({
@@ -59,11 +67,8 @@ export const projectConfigSchema = z
       )
       .meta({ minProperties: 1 }),
     unrestrictedEnvironments: z.array(z.string()).meta({ uniqueItems: true }).default([]),
-    columnAllowlist: z.record(
-      z.string(),
-      z.record(z.string(), z.enum(["full", "obfuscated", "hidden"])),
-    ),
-    globalColumnAllowlist: z.record(z.string(), z.enum(["full", "obfuscated"])).default({}),
+    columnAllowlist: z.record(z.string(), z.record(z.string(), columnRuleSchema)),
+    globalColumnAllowlist: z.record(z.string(), globalColumnRuleSchema).default({}),
   })
   .superRefine(checkUnrestrictedEnvironments);
 

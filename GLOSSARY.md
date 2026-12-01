@@ -5,7 +5,7 @@ Lets an AI agent working in a project's codebase read from that project's databa
 ## Access control
 
 **Column Allowlist**:
-The developer-defined list of columns the agent may read, as Full Columns or Obfuscated Columns. Every column not on it is hidden. One Column Allowlist applies to every restricted Environment.
+The developer-defined list of table columns the agent may read, as Full Columns or Obfuscated Columns. Every column not on it is hidden, and so is every column of the database's own views. One Column Allowlist applies to every restricted Environment.
 _Avoid_: Whitelist, column permissions
 
 **Global Column Allowlist**:
@@ -32,9 +32,25 @@ _Avoid_: Stage, target, database alias
 An Environment where the agent may read every column of every table in its database, with no Column Allowlist or Safe Schema. Meant for databases with no real personal data, such as dev or staging.
 _Avoid_: Open environment, trusted environment
 
+**Access Level**:
+How much of a column the agent can read, ordered from least to most: hidden, obfuscated, full, unrestricted.
+_Avoid_: Rank, visibility, permission level
+
+**Desired Access**:
+The Access Level of every column in an Environment's database that the Project Config calls for, resolved against the columns that actually exist there.
+_Avoid_: Target state, config state
+
+**Applied Access**:
+The Access Level of every column in an Environment's database that the agent actually has, as read from the database itself. Anything unreadable counts as hidden.
+_Avoid_: Current state, last approved state
+
 **Widening Change**:
-A difference between what the Project Config allows in an Environment's database and what is currently applied there, where the Project Config would expose more data to the agent. It can come from editing the Project Config or from the database gaining an allowlisted column. It needs human approval before it takes effect.
+A column whose Desired Access is higher than its Applied Access, so the Project Config would expose more data to the agent. It can come from editing the Project Config or from the database gaining an allowlisted column. It needs human approval before it takes effect.
 _Avoid_: Permission escalation
+
+**Narrowing Change**:
+A column whose Desired Access is lower than its Applied Access. It takes effect without approval.
+_Avoid_: Revocation
 
 ## Database
 
@@ -51,7 +67,7 @@ A secret in the developer's OS keychain, tied to one database server: either the
 _Avoid_: Entry, credential record, secret
 
 **Safe Schema**:
-The database schema of views, generated from the Column Allowlist, that is all the Agent User can see in a restricted Environment. Each Agent User has its own.
+The database schema of views over the database's tables, generated from the Column Allowlist, that is all the Agent User can see in a restricted Environment. Each Agent User has its own.
 _Avoid_: View schema, shadow schema
 
 **Sync**:

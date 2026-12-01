@@ -12,6 +12,8 @@ Review a diff, either between `HEAD` and a fixed point the user supplies or of t
 - **Security**: does the code introduce exploitable vulnerabilities?
 - **Spec**: does the code faithfully implement the originating ticket or spec? Runs only when a spec exists.
 
+The caller may name a subset of axes to run; run only those. With no subset named, run every axis.
+
 Each axis runs in its own **sub-agent** so the axes don't pollute each other's context. Each sub-agent reads its instructions from a file in this skill's directory:
 
 | Axis      | Instructions file     |
@@ -35,6 +37,8 @@ Capture the diff commands once. Before going further, confirm the diff is non-em
 
 ### 2. Look for a spec
 
+Skip this step when the Spec axis is not among the axes to run.
+
 Many changes have no ticket or spec, and that is fine: a quick search that finds nothing is an expected outcome. Look for clues, roughly in this order:
 
 1. Anything the user supplied: a path, URL, or ticket ID.
@@ -48,7 +52,7 @@ If nothing usable turns up, skip the Spec axis without asking the user.
 
 ### 3. Dispatch the sub-agents in parallel
 
-Issue all sub-agent calls together, in the foreground: Standards, Security, and Spec when step 2 found one. Each prompt contains:
+Issue all sub-agent calls together, in the foreground, one per axis to run: Standards, Security, and Spec when step 2 found one. Each prompt contains:
 
 - `Read <skill-dir>/<instructions file> and follow it.`, where `<skill-dir>` is the absolute path of this skill's directory.
 - The diff commands from step 1, plus the commit list when there is one.
@@ -56,7 +60,7 @@ Issue all sub-agent calls together, in the foreground: Standards, Security, and 
 
 ### 4. Summarise
 
-Wait for every sub-agent to report, then summarise their findings for the user under `## Standards`, `## Security` and `## Spec` headings. Keep each finding's location and its label (hard violation or judgement call, severity, confidence). When the Spec axis was skipped, say so in one line under its heading.
+Wait for every sub-agent to report, then summarise their findings for the user under `## Standards`, `## Security` and `## Spec` headings. Keep each finding's location and its label (hard violation or judgement call, severity, confidence). When an axis did not run, say so and why (not requested, or no spec found) in one line under its heading.
 
 Keep the axes separate: summarise each axis on its own terms, never merging or reranking findings across them. A change can pass one axis and fail another, and reporting them separately stops one from masking the other.
 

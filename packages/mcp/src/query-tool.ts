@@ -9,8 +9,9 @@ import {
   type CappedCsvResult,
   type CredentialStore,
   type EnvironmentConfig,
+  type ColumnAllowlistConfig,
   type ServerSettings,
-  agentUserName,
+  agentTarget,
   createCappedCsv,
   formatCount,
   formatError,
@@ -20,7 +21,7 @@ import {
   readAdminCredentials,
   readAgentCredentials,
   readGlobalGitEmail,
-  syncUnrestricted,
+  sync,
 } from "@ai-database-safety-experiment/core";
 import {
   type CallToolResult,
@@ -103,6 +104,8 @@ function errorResult(error: unknown, notes: readonly string[]): CallToolResult {
 }
 
 interface QueryTarget {
+  readonly unrestricted: boolean;
+  readonly allowlist: ColumnAllowlistConfig;
   readonly server: ServerSettings;
   readonly target: AgentTarget;
   readonly adminCredentials: AdminCredentials;
@@ -132,19 +135,13 @@ async function resolveTarget(
       `Use one of: ${Object.keys(config.environments).join(", ")}.`,
     );
   }
-  if (!config.unrestrictedEnvironments.includes(name)) {
-    throw new AppError(
-      "RESTRICTED_ENVIRONMENT_UNSUPPORTED",
-      `"${name}" is a restricted Environment, which this version can't query yet.`,
-      "Query an Unrestricted Environment instead.",
-    );
-  }
-
-  const agentUser = agentUserName(await readGlobalGitEmail(), name);
+  const target = agentTarget(await readGlobalGitEmail(), name, environment.database);
   const server = await serverSettings(projectDir, environment);
   return {
+    unrestricted: config.unrestrictedEnvironments.includes(name),
+    allowlist: config,
     server,
-    target: { database: environment.database, agentUser },
+    target,
     adminCredentials: await readAdminCredentials(credentialStore, server),
   };
 }
@@ -152,7 +149,7 @@ async function resolveTarget(
 async function queryAsAgent(
   credentialStore: CredentialStore,
   environment: string,
-  { server, target }: QueryTarget,
+  { unrestricted, server, target }: QueryTarget,
   sql: string,
 ): Promise<CappedCsvResult> {
   const agent = await readAgentCredentials(credentialStore, server, target.agentUser);
@@ -163,9 +160,11 @@ async function queryAsAgent(
       "Query again and ask the human to approve the widening.",
     );
   }
+  // The agent writes unqualified table names, resolved against this default database (ADR 0010).
+  const database = unrestricted ? target.database : target.safeSchema;
   const csv = createCappedCsv();
   await mysqlAdapter.runReadOnlyQuery(
-    { ...server, user: target.agentUser, password: agent.password, database: target.database },
+    { ...server, user: target.agentUser, password: agent.password, database },
     { sql, timeLimitSeconds: queryLimits.timeLimitSeconds, sink: csv },
   );
   return csv.result();
@@ -177,23 +176,25 @@ async function runQuery(
   ctx: ServerContext,
 ): Promise<CallToolResult | InputRequiredResult> {
   const resolved = await resolveTarget(options, args.environment);
-  const sync = await syncUnrestricted(mysqlAdapter, {
+  const synced = await sync(mysqlAdapter, {
     environment: args.environment,
+    unrestricted: resolved.unrestricted,
+    allowlist: resolved.allowlist,
     server: resolved.server,
     adminCredentials: resolved.adminCredentials,
     target: resolved.target,
     credentialStore: options.credentialStore,
     approvalFor: (prompt) => approvalFrom(ctx, prompt),
   });
-  if (sync.kind === "needs-approval") {
+  if (synced.kind === "needs-approval") {
     return inputRequired({
       inputRequests: {
         [approvalKey]: inputRequired.elicit({
-          message: sync.prompt,
+          message: synced.prompt,
           requestedSchema: approvalSchema,
         }),
       },
-      requestState: await options.requestState.mint({ prompt: sync.prompt }),
+      requestState: await options.requestState.mint({ prompt: synced.prompt }),
     });
   }
 
@@ -204,9 +205,9 @@ async function runQuery(
       resolved,
       args.sql,
     );
-    return successResult(csv, [...sync.notes, ...notes]);
+    return successResult(csv, [...synced.notes, ...notes]);
   } catch (error) {
-    return errorResult(error, sync.notes);
+    return errorResult(error, synced.notes);
   }
 }
 

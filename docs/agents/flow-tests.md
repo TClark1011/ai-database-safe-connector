@@ -14,7 +14,9 @@ Flow tests in `tests/flow/src/` drive the built MCP bundle end to end: a real MC
   - `protocol`: `2026-07-28` by default (Claude Code's), or `legacy` for the 2025 handshake.
 - `makeTempDir()` makes a fresh project directory for the Project Config.
 
-Use `useTestMysql()` from `@ai-database-safety-experiment/testing` for databases. Name them with its `prefix` so they are dropped after the test. Agent Users are named from the git email rather than the prefix, so drop them yourself with `onTestFinished`.
+Use `useTestMysql()` from `@ai-database-safety-experiment/testing` for databases. Name them with its `prefix` so they are dropped after the test. Agent Users and Safe Schemas are named from the git email rather than the prefix, so drop them yourself with `onTestFinished`.
+
+`useTestMysql(version)` takes one of `mysqlVersions` and defaults to the 8.4 server. Tests whose result can differ between MySQL versions, such as reading view definitions back, run on every one with `describe.each(mysqlVersions)`.
 
 ## The fake keychain
 

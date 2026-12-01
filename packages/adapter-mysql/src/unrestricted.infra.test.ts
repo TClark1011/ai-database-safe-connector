@@ -1,4 +1,8 @@
-import type { AdminSession, ConnectionSettings } from "@ai-database-safety-experiment/core";
+import type {
+  AdminSession,
+  AgentTarget,
+  ConnectionSettings,
+} from "@ai-database-safety-experiment/core";
 import { type TestMysql, useTestMysql } from "@ai-database-safety-experiment/testing";
 import mysql, { type RowDataPacket } from "mysql2/promise";
 import { expect, it, onTestFinished } from "vitest";
@@ -49,11 +53,12 @@ async function setUp(): Promise<Fixture> {
 async function setUpGranted(): Promise<Fixture> {
   const fixture = await setUp();
   await fixture.session.createAgentUser(fixture.agentUser, password);
-  await fixture.session.grantUnrestricted({
-    database: fixture.database,
-    agentUser: fixture.agentUser,
-  });
+  await fixture.session.grantUnrestricted(targetOf(fixture));
   return fixture;
+}
+
+function targetOf({ database, agentUser }: Fixture): AgentTarget {
+  return { database, agentUser, safeSchema: agentUser };
 }
 
 it("grants the Agent User exactly SELECT on the database", async () => {
@@ -98,36 +103,29 @@ it("doesn't treat underscores in the database name as wildcards", async () => {
   ).rejects.toMatchObject({ code: "QUERY_FAILED" });
 });
 
-it("reads back an applied grant as unrestricted", async () => {
-  const { session, database, agentUser } = await setUp();
-  const target = { database, agentUser };
+it("reads back an applied grant as unrestricted, and a revoked one as not", async () => {
+  const fixture = await setUp();
+  const { session, agentUser } = fixture;
+  const target = targetOf(fixture);
+  const none = { unrestrictedGrant: false, safeSchemaGrant: false, views: null };
 
   await expect(session.readAppliedAccess(target)).resolves.toEqual({
     userExists: false,
-    access: "none",
+    ...none,
   });
 
   await session.createAgentUser(agentUser, password);
-  await expect(session.readAppliedAccess(target)).resolves.toEqual({
-    userExists: true,
-    access: "none",
-  });
+  await expect(session.readAppliedAccess(target)).resolves.toEqual({ userExists: true, ...none });
 
   await session.grantUnrestricted(target);
   await expect(session.readAppliedAccess(target)).resolves.toEqual({
     userExists: true,
-    access: "unrestricted",
+    ...none,
+    unrestrictedGrant: true,
   });
-});
 
-it("fails Sync when the Agent User has grants it never gives", async () => {
-  const { test, session, database, agentUser } = await setUp();
-  await session.createAgentUser(agentUser, password);
-  await test.admin.query(`GRANT INSERT ON ${mysql.escapeId(database)}.* TO ?@'%'`, [agentUser]);
-
-  await expect(session.readAppliedAccess({ database, agentUser })).rejects.toMatchObject({
-    code: "SYNC_FAILED",
-  });
+  await session.revokeUnrestricted(target);
+  await expect(session.readAppliedAccess(target)).resolves.toEqual({ userExists: true, ...none });
 });
 
 it("runs every query in a read-only transaction", async () => {
