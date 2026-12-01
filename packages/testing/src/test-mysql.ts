@@ -1,14 +1,14 @@
 import { randomBytes } from "node:crypto";
 import mysql, { type Connection, type RowDataPacket } from "mysql2/promise";
 import { inject, onTestFinished } from "vitest";
-import type { MysqlServer } from "#/mysql-server";
+import { type MysqlServer, type MysqlVersion, defaultMysqlVersion } from "#/mysql-server";
 
 export interface TestMysql {
-  server: MysqlServer;
+  readonly server: MysqlServer;
   /** Prefix every database and user the test creates with this, so they are dropped when it finishes. */
-  prefix: string;
+  readonly prefix: string;
   /** Root connection to the test server. */
-  admin: Connection;
+  readonly admin: Connection;
 }
 
 interface SchemaRow extends RowDataPacket {
@@ -21,11 +21,13 @@ interface UserRow extends RowDataPacket {
 }
 
 /**
- * Gives the current test a unique name prefix on the shared MySQL server, and drops every
- * database and user starting with it when the test finishes.
+ * Gives the current test a unique name prefix on the shared MySQL server of `version`, and drops
+ * every database and user starting with it when the test finishes.
  */
-export async function useTestMysql(): Promise<TestMysql> {
-  const server = inject("mysql");
+export async function useTestMysql(
+  version: MysqlVersion = defaultMysqlVersion,
+): Promise<TestMysql> {
+  const server = inject("mysqlServers")[version];
   // Hex only, so the prefix has no LIKE wildcards in it.
   const prefix = `t${randomBytes(6).toString("hex")}`;
   const admin = await mysql.createConnection({

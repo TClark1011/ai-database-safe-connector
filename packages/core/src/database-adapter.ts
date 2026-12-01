@@ -20,17 +20,46 @@ export interface ConnectionSettings extends ServerSettings {
   readonly database?: string;
 }
 
-/** One developer's Agent User and the database it reads in one Environment. */
+/** Column names per table, in the table's column order. */
+export type TableColumns = ReadonlyMap<string, readonly string[]>;
+
+/** One table of a `TableColumns`. */
+export type TableEntry = readonly [table: string, columns: readonly string[]];
+
+/** One developer's Agent User, the database it reads in one Environment, and its Safe Schema. */
 export interface AgentTarget {
   readonly database: string;
   readonly agentUser: string;
+  readonly safeSchema: string;
 }
 
-export type AppliedAccess = "none" | "unrestricted";
+/** The changes that bring the Safe Schema to a target: views to create or replace, and to drop. */
+export interface SafeSchemaChanges {
+  readonly replace: TableColumns;
+  readonly drop: readonly string[];
+}
 
+/** One view in the Safe Schema, as Sync reads it back. */
+export interface AppliedView {
+  readonly name: string;
+  /** Columns that are bare references to the same-named table's columns: Full Columns. */
+  readonly fullColumns: readonly string[];
+  /**
+   * Whether the view is exactly as Sync writes it: only Full Columns, the admin account as definer,
+   * and definer security. False when Sync can't read the view.
+   */
+  readonly exact: boolean;
+}
+
+/** The Agent User's Applied Access, read from the database. */
 export interface AppliedState {
   readonly userExists: boolean;
-  readonly access: AppliedAccess;
+  /** Whether the Agent User may read the whole database (ADR 0009). */
+  readonly unrestrictedGrant: boolean;
+  /** Whether the Agent User may read the Safe Schema. */
+  readonly safeSchemaGrant: boolean;
+  /** The Safe Schema's views, or null when the Safe Schema doesn't exist. */
+  readonly views: readonly AppliedView[] | null;
 }
 
 /** One row as read from the server: its raw size, and its values in text form on demand. */
@@ -59,12 +88,25 @@ export interface QueryRequest {
 
 /** Sync's statements, run on one Admin connection. */
 export interface AdminSession {
-  /** Reads the Agent User's applied access from the database; unknown grants fail Sync. */
+  /**
+   * Reads the Agent User's Applied Access from the database. Fails with `SYNC_FOREIGN_OBJECTS`,
+   * before anything changes, on grants or Safe Schema contents Sync never creates (ADR 0010).
+   */
   readAppliedAccess(target: AgentTarget): Promise<AppliedState>;
+  /** Reads the columns of the database's base tables, leaving out its views (ADR 0011). */
+  readTableColumns(database: string): Promise<TableColumns>;
   createAgentUser(agentUser: string, password: string): Promise<void>;
   setAgentUserPassword(agentUser: string, password: string): Promise<void>;
   /** Grants read access to every table in the target's database, and nothing else. */
   grantUnrestricted(target: AgentTarget): Promise<void>;
+  revokeUnrestricted(target: AgentTarget): Promise<void>;
+  /**
+   * Creates the Safe Schema if needed, applies the view changes, and grants the Agent User read
+   * access to the Safe Schema.
+   */
+  applySafeSchema(target: AgentTarget, changes: SafeSchemaChanges): Promise<void>;
+  /** Revokes the Agent User's access to the Safe Schema, then drops it if it exists. */
+  dropSafeSchema(target: AgentTarget): Promise<void>;
   /** Closes the connection, never throwing. */
   close(): Promise<void>;
 }

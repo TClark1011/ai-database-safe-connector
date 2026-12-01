@@ -1,4 +1,4 @@
-export { agentUserName, readGlobalGitEmail } from "#/agent-user";
+export { agentTarget, agentUserName, readGlobalGitEmail } from "#/agent-user";
 export {
   type AdminCredentials,
   type AgentCredentials,
@@ -19,16 +19,20 @@ export { type CsvValue, formatCsv } from "#/csv";
 export type {
   AdminSession,
   AgentTarget,
-  AppliedAccess,
   AppliedState,
+  AppliedView,
   ConnectionSettings,
   DatabaseAdapter,
   QueryRequest,
   RawRow,
   RowSink,
+  SafeSchemaChanges,
   ServerAddress,
   ServerSettings,
+  TableColumns,
+  TableEntry,
 } from "#/database-adapter";
+export type { ColumnAllowlistConfig } from "#/desired-access";
 export { AppError, type ErrorCode, errorMessage, formatError } from "#/errors";
 export { createKeyringCredentialStore } from "#/keyring-credential-store";
 export { productName } from "#/product";
@@ -40,9 +44,4 @@ export {
   projectConfigFileName,
 } from "#/project-config";
 export { formatCount, queryLimits } from "#/query-limits";
-export {
-  type Approval,
-  type SyncOutcome,
-  type UnrestrictedSyncInput,
-  syncUnrestricted,
-} from "#/sync";
+export { type Approval, type SyncInput, type SyncOutcome, sync } from "#/sync";

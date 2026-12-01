@@ -42,7 +42,8 @@ async function openQueryConnection(
     await statements.query("SET max_execution_time = ?", [timeLimitMs]);
     await statements.query("START TRANSACTION READ ONLY");
   } catch (error) {
-    await closeQuietly(statements);
+    // Ending a connection whose handshake failed never settles, and there's nothing to keep.
+    connection.destroy();
     throw error;
   }
   return connection;
