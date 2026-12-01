@@ -19,23 +19,25 @@ A **loop-back** sends feedback to the TDD step (4.1) and resumes the workflow fr
 
 ## 1. Grill
 
-Invoke the `grilling` and `domain-modeling` skills and follow both together.
+Skip this step when the request is **self-contained**: the prompt names exactly what to change and where, leaves no design choices open, and fits in one phase (fixing a specific bug, making an exactly described small UI change). When unsure, grill. On a skip, post one line saying so and why, then continue with the request as the settled requirements, in one phase.
+
+Otherwise, invoke the `grilling` and `domain-modeling` skills and follow both together.
 
 As the design settles, judge whether the work splits into **phases**: parts so distinct and separate that each deserves its own commit. Offer multiple phases only with considerable justification; the default is one phase and one commit.
 
-**Done when** the grilling is complete and the user has confirmed the shared understanding, including the phases if you offered them.
+**Done when** the skip is announced, or the grilling is complete and the user has confirmed the shared understanding, including the phases if you offered them.
 
 ## 2. Branch
 
 Find the project's **Dev Branch**: the branch all new changes are merged into first. It is often the default branch, but some projects keep production on the default branch and merge new work into a separate branch first. Infer it from branch names and recent commit history (which branch feature branches merge into). If the evidence is ambiguous, ask the user.
 
-Create a new branch off the Dev Branch, named from what the grilling settled. Follow the project's branch naming convention (from `AGENTS.md`, contributing docs or recent branch names), or `<conventional-commit-type>/<short-slug>` when there is none.
+Create a new branch off the Dev Branch, named from the settled requirements. Follow the project's branch naming convention (from `AGENTS.md`, contributing docs or recent branch names), or `<conventional-commit-type>/<short-slug>` when there is none.
 
 **Done when** the new branch is checked out.
 
 ## 3. Spec
 
-Post the **spec** as a single chat message: the requirements the grilling settled, and the phases if there are several. If the work came from a ticket one of your tools can reach, the ticket is the primary spec and the message adds what the grilling settled on top of it. The spec lives only in the conversation.
+Post the **spec** as a single chat message: the settled requirements, and the phases if there are several. If the work came from a ticket one of your tools can reach, the ticket is the primary spec and the message adds the settled requirements on top of it. The spec lives only in the conversation.
 
 **Done when** the spec message is posted.
 
@@ -66,7 +68,21 @@ On any failure, loop back with the report.
 
 ### 4.3 Review
 
-Invoke the `code-review` skill on the uncommitted changes, passing the spec from step 3. Handle its findings by **class**:
+Invoke the `code-review` skill on the uncommitted changes, passing the spec from step 3 and the axes to run: every axis on the phase's first review, the re-review axes after a loop-back.
+
+#### Re-review axes
+
+After a loop-back, choose the axes from what the loop-back changed, and post one line naming the axes and why:
+
+- **Security** re-runs unless the loop-back's changes are solely comments or docs, formatting, test files, or renames with no behavioural effect.
+- **Standards** re-runs when the loop-back added new files or modules, introduced a pattern absent from the reviewed code, or rewrote a substantial chunk. Applying a reviewer's own suggested fix does not count.
+- **Spec** re-runs when the loop-back changed behaviour beyond the findings it addressed.
+
+For each hard violation carried into the loop-back from an axis that is not re-running, read the loop-back's changes and confirm it is addressed. Any that are not become hard violations of this review.
+
+#### Findings
+
+Handle findings by **class**:
 
 | Axis      | Hard violation                                  | Judgement call              |
 | --------- | ----------------------------------------------- | --------------------------- |
@@ -74,10 +90,10 @@ Invoke the `code-review` skill on the uncommitted changes, passing the spec from
 | Security  | HIGH confidence findings                        | MEDIUM "needs verification" |
 | Spec      | (a) missing or partial, (c) implemented wrongly | (b) scope creep             |
 
-- **Any hard violation**: loop back automatically with the hard violations alone, plus any conflicts that involve them. Leave the judgement calls; the next review raises them again.
-- **Judgement calls only**: show them to the user and ask which to address. Loop back with the user's picks; the rest are let go.
+1. **Judgement calls**: show them to the user and ask which to address. Every call the user does not pick is skipped for good; leave it out when a later review raises it again.
+2. **Loop back** with every hard violation, the conflicts that involve them, and the user's picks. With none of these, the review passes.
 
-**Done when** a review has no hard violations, and the user has either picked no judgement calls or there were none.
+**Done when** a review passes.
 
 ### 4.4 Commit
 
@@ -87,9 +103,9 @@ Commit the phase's changes with a message in the project's commit convention (Co
 
 ## 5. Final review
 
-Only when there were several phases. Invoke the `code-review` skill on the changes since the Dev Branch as its fixed point, passing the spec. Handle findings as in 4.3, except a loop-back here runs 4.1, 4.2 and 4.4, then returns to this step.
+Only when there were several phases. Invoke the `code-review` skill on the changes since the Dev Branch as its fixed point, passing the spec and the Security and Spec axes; each phase's review already covered Standards. Choose re-review axes and handle findings as in 4.3, except a loop-back here runs 4.1, 4.2 and 4.4, then returns to this step.
 
-**Done when** the same bar as 4.3 is met across all the changes.
+**Done when** a review passes.
 
 ## 6. Push and PR
 
